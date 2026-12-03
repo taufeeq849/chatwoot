@@ -351,6 +351,66 @@ describe CsatSurveyService do
     end
   end
 
+  describe 'deferring outside working hours' do
+    # Default working hours are Mon-Fri 09:00-17:00 in the inbox timezone (UTC here).
+    let(:csat_template) { instance_double(MessageTemplates::Template::CsatSurvey) }
+
+    before do
+      allow(MessageTemplates::Template::CsatSurvey).to receive(:new).and_return(csat_template)
+      allow(csat_template).to receive(:perform)
+      allow(conversation).to receive(:can_reply?).and_return(true)
+      inbox.update!(working_hours_enabled: true, csat_config: { 'defer_out_of_office' => true })
+    end
+
+    it 'schedules the survey for the next opening time when resolved after hours' do
+      travel_to Time.zone.parse('2020-10-26 18:00') # Monday evening
+
+      expect { service.perform }
+        .to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+        .with(conversation)
+        .at(Time.zone.parse('2020-10-27 09:00'))
+      expect(MessageTemplates::Template::CsatSurvey).not_to have_received(:new)
+    end
+
+    it 'skips the closed weekend' do
+      travel_to Time.zone.parse('2020-10-30 18:00') # Friday evening
+
+      expect { service.perform }
+        .to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+        .at(Time.zone.parse('2020-11-02 09:00'))
+    end
+
+    it 'sends straight away during working hours' do
+      travel_to Time.zone.parse('2020-10-26 10:00') # Monday morning
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+      expect(csat_template).to have_received(:perform)
+    end
+
+    it 'sends straight away when the setting is off' do
+      inbox.update!(csat_config: { 'defer_out_of_office' => false })
+      travel_to Time.zone.parse('2020-10-26 18:00')
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+      expect(csat_template).to have_received(:perform)
+    end
+
+    it 'sends straight away when working hours are off' do
+      inbox.update!(working_hours_enabled: false)
+      travel_to Time.zone.parse('2020-10-26 18:00')
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+      expect(csat_template).to have_received(:perform)
+    end
+
+    it 'does not defer when the survey would not be sent anyway' do
+      create(:message, conversation: conversation, content_type: :input_csat)
+      travel_to Time.zone.parse('2020-10-26 18:00')
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+    end
+  end
+
   private
 
   def setup_approved_template(template_name, config = nil)

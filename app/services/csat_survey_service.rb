@@ -3,7 +3,16 @@ class CsatSurveyService
 
   def perform
     return unless should_send_csat_survey?
+    return defer_until_inbox_opens if defer_until_inbox_opens?
 
+    send_survey
+  end
+
+  private
+
+  delegate :inbox, :contact, to: :conversation
+
+  def send_survey
     if whatsapp_channel? && template_available_and_approved?
       send_whatsapp_template_survey
     elsif inbox.twilio_whatsapp? && twilio_template_available_and_approved?
@@ -14,10 +23,6 @@ class CsatSurveyService
       create_csat_not_sent_activity_message
     end
   end
-
-  private
-
-  delegate :inbox, :contact, to: :conversation
 
   def should_send_csat_survey?
     conversation_allows_csat? && csat_enabled? && !csat_already_sent? && csat_allowed_by_survey_rules?
@@ -33,6 +38,20 @@ class CsatSurveyService
 
   def csat_already_sent?
     conversation.messages.where(content_type: :input_csat).present?
+  end
+
+  def defer_until_inbox_opens?
+    ActiveModel::Type::Boolean.new.cast(csat_config['defer_out_of_office']) &&
+      inbox.out_of_office? &&
+      next_opening_time.present?
+  end
+
+  def defer_until_inbox_opens
+    Conversations::DeferredCsatSurveyJob.set(wait_until: next_opening_time).perform_later(conversation)
+  end
+
+  def next_opening_time
+    @next_opening_time ||= inbox.next_opening_time
   end
 
   def within_messaging_window?
