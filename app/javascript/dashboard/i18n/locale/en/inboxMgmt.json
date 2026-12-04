@@ -1425,6 +1425,10 @@
         },
         "SELECT_PLACEHOLDER": "select labels"
       },
+      "DEFER_OUT_OF_OFFICE": {
+        "LABEL": "Outside business hours",
+        "DESCRIPTION": "Hold surveys for conversations resolved outside business hours and send them when the inbox next opens. Needs business hours turned on for this inbox."
+      },
       "NOTE": "Note: CSAT surveys are sent only once per conversation",
       "WHATSAPP_NOTE": "Note: When you save, the system creates a dedicated CSAT template in WhatsApp (used to capture rating and feedback in reports) and submits it as Utility for approval. Meta may still classify it as Marketing based on content. After approval, surveys are sent only once per conversation as per the survey rule.",
       "API": {

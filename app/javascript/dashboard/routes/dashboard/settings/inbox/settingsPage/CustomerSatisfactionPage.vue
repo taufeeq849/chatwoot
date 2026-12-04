@@ -16,6 +16,7 @@ import Editor from 'dashboard/components-next/Editor/Editor.vue';
 import FilterSelect from 'dashboard/components-next/filter/inputs/FilterSelect.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import Switch from 'dashboard/components-next/switch/Switch.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import languages from 'dashboard/components/widgets/conversation/advancedFilterItems/languages.js';
 import ConfirmTemplateUpdateDialog from './components/ConfirmTemplateUpdateDialog.vue';
@@ -51,6 +52,7 @@ const state = reactive({
   templateButtonText: 'Please rate us',
   surveyRuleOperator: 'contains',
   templateLanguage: 'en',
+  deferOutOfOffice: false,
 });
 
 const templateStatus = ref(null);
@@ -155,6 +157,7 @@ const initializeState = () => {
     button_text: buttonText = 'Please rate us',
     language = 'en',
     survey_rules: surveyRules = {},
+    defer_out_of_office: deferOutOfOffice = false,
   } = csat_config;
 
   state.displayType = displayType;
@@ -162,6 +165,7 @@ const initializeState = () => {
   state.templateButtonText = buttonText;
   state.templateLanguage = language;
   state.surveyRuleOperator = surveyRules.operator || 'contains';
+  state.deferOutOfOffice = deferOutOfOffice;
 
   selectedLabelValues.value = Array.isArray(surveyRules.values)
     ? [...surveyRules.values]
@@ -432,6 +436,7 @@ const performSave = async () => {
         operator: state.surveyRuleOperator,
         values: selectedLabelValues.value,
       },
+      defer_out_of_office: state.deferOutOfOffice,
     };
 
     // Use new template data if created, otherwise preserve existing template information
@@ -714,6 +719,17 @@ const handleConfirmTemplateUpdate = async () => {
                   class="inline-flex shrink-0"
                   @update:model-value="handleLabelSelect"
                 />
+              </span>
+            </div>
+          </WithLabel>
+          <WithLabel
+            :label="$t('INBOX_MGMT.CSAT.DEFER_OUT_OF_OFFICE.LABEL')"
+            name="defer_out_of_office"
+          >
+            <div class="flex gap-2 items-start">
+              <Switch v-model="state.deferOutOfOffice" class="mt-0.5" />
+              <span class="text-sm text-n-slate-12">
+                {{ $t('INBOX_MGMT.CSAT.DEFER_OUT_OF_OFFICE.DESCRIPTION') }}
               </span>
             </div>
           </WithLabel>

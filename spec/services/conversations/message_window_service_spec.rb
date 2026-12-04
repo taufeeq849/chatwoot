@@ -50,6 +50,21 @@ RSpec.describe Conversations::MessageWindowService do
 
         expect(service.can_reply?).to be true
       end
+
+      it 'answers for a later time when given one' do
+        conversation = create(:conversation, inbox: api_channel_with_limit.inbox)
+        create(
+          :message,
+          account: conversation.account,
+          inbox: api_channel_with_limit.inbox,
+          conversation: conversation,
+          created_at: 1.hour.ago
+        )
+        service = described_class.new(conversation)
+
+        expect(service.can_reply?(at: 10.hours.from_now)).to be true
+        expect(service.can_reply?(at: 12.hours.from_now)).to be false
+      end
     end
   end
 

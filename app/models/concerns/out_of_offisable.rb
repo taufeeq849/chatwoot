@@ -27,6 +27,25 @@ module OutOfOffisable
     !out_of_office?
   end
 
+  # The next time the inbox opens, strictly after `from`, in the inbox's timezone.
+  # Returns nil when working hours are off or every day is closed.
+  def next_opening_time(from = Time.zone.now)
+    return unless working_hours_enabled?
+
+    local_from = from.in_time_zone(timezone)
+    open_days = working_hours.reject(&:closed_all_day?).index_by(&:day_of_week)
+
+    (0..7).each do |offset|
+      day = local_from + offset.days
+      working_hour = open_days[day.wday]
+      next unless working_hour
+
+      opens_at = day.change(hour: working_hour.open_hour, min: working_hour.open_minutes)
+      return opens_at if opens_at > from
+    end
+    nil
+  end
+
   def weekly_schedule
     working_hours.sort_by(&:day_of_week).map do |wh|
       {

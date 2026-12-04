@@ -6,10 +6,11 @@ class Conversations::MessageWindowService
     @conversation = conversation
   end
 
-  def can_reply?
+  # `at` lets callers ask whether the window will still be open at a later time.
+  def can_reply?(at: Time.current)
     return true if messaging_window.blank?
 
-    last_message_in_messaging_window?(messaging_window)
+    last_message_in_messaging_window?(messaging_window, at)
   end
 
   private
@@ -31,10 +32,10 @@ class Conversations::MessageWindowService
     end
   end
 
-  def last_message_in_messaging_window?(time)
+  def last_message_in_messaging_window?(time, at)
     return false if last_incoming_message.nil?
 
-    Time.current < last_incoming_message.created_at + time
+    at < last_incoming_message.created_at + time
   end
 
   def api_messaging_window
