@@ -41,9 +41,10 @@ class CsatSurveyService
   end
 
   def defer_until_inbox_opens?
-    ActiveModel::Type::Boolean.new.cast(csat_config['defer_out_of_office']) &&
+    csat_config['defer_out_of_office'] == true &&
       inbox.out_of_office? &&
-      next_opening_time.present?
+      next_opening_time.present? &&
+      deliverable_at?(next_opening_time)
   end
 
   def defer_until_inbox_opens
@@ -52,6 +53,14 @@ class CsatSurveyService
 
   def next_opening_time
     @next_opening_time ||= inbox.next_opening_time
+  end
+
+  # Holding a survey past the messaging window would turn a survey that can go
+  # out now into one that never does, so only hold it if it can still be sent.
+  def deliverable_at?(time)
+    (whatsapp_channel? && template_available_and_approved?) ||
+      (inbox.twilio_whatsapp? && twilio_template_available_and_approved?) ||
+      Conversations::MessageWindowService.new(conversation).can_reply?(at: time)
   end
 
   def within_messaging_window?

@@ -32,14 +32,16 @@ module OutOfOffisable
   def next_opening_time(from = Time.zone.now)
     return unless working_hours_enabled?
 
-    zone = ActiveSupport::TimeZone[timezone] || Time.zone
-    local_from = from.in_time_zone(zone)
-    hours_by_day = working_hours.index_by(&:day_of_week)
+    local_from = from.in_time_zone(timezone)
+    open_days = working_hours.reject(&:closed_all_day?).index_by(&:day_of_week)
 
     (0..7).each do |offset|
-      date = local_from.to_date + offset
-      opens_at = opening_time_on(date, hours_by_day[date.wday], zone)
-      return opens_at if opens_at && opens_at > from
+      day = local_from + offset.days
+      working_hour = open_days[day.wday]
+      next unless working_hour
+
+      opens_at = day.change(hour: working_hour.open_hour, min: working_hour.open_minutes)
+      return opens_at if opens_at > from
     end
     nil
   end
@@ -76,12 +78,6 @@ module OutOfOffisable
   end
 
   private
-
-  def opening_time_on(date, working_hour, zone)
-    return if working_hour.nil? || working_hour.closed_all_day?
-
-    zone.local(date.year, date.month, date.day, working_hour.open_hour.to_i, working_hour.open_minutes.to_i)
-  end
 
   def create_default_working_hours
     DEFAULT_WORKING_HOURS.each { |attributes| working_hours.create!(attributes) }

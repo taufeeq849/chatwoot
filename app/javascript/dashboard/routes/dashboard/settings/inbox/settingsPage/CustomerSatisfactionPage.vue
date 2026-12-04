@@ -165,7 +165,7 @@ const initializeState = () => {
   state.templateButtonText = buttonText;
   state.templateLanguage = language;
   state.surveyRuleOperator = surveyRules.operator || 'contains';
-  state.deferOutOfOffice = deferOutOfOffice === true;
+  state.deferOutOfOffice = deferOutOfOffice;
 
   selectedLabelValues.value = Array.isArray(surveyRules.values)
     ? [...surveyRules.values]

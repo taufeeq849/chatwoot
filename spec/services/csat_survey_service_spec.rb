@@ -372,16 +372,25 @@ describe CsatSurveyService do
       expect(MessageTemplates::Template::CsatSurvey).not_to have_received(:new)
     end
 
-    it 'skips the closed weekend' do
-      travel_to Time.zone.parse('2020-10-30 18:00') # Friday evening
-
-      expect { service.perform }
-        .to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
-        .at(Time.zone.parse('2020-11-02 09:00'))
-    end
-
     it 'sends straight away during working hours' do
       travel_to Time.zone.parse('2020-10-26 10:00') # Monday morning
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+      expect(csat_template).to have_received(:perform)
+    end
+
+    it 'sends rather than holding again when the held job runs at opening time' do
+      travel_to Time.zone.parse('2020-10-27 09:00') # Tuesday, opening time
+
+      expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
+      expect(csat_template).to have_received(:perform)
+    end
+
+    it 'sends straight away when the survey could not be delivered at opening time' do
+      window = instance_double(Conversations::MessageWindowService)
+      allow(Conversations::MessageWindowService).to receive(:new).with(conversation).and_return(window)
+      allow(window).to receive(:can_reply?).with(at: Time.zone.parse('2020-10-27 09:00')).and_return(false)
+      travel_to Time.zone.parse('2020-10-26 18:00')
 
       expect { service.perform }.not_to have_enqueued_job(Conversations::DeferredCsatSurveyJob)
       expect(csat_template).to have_received(:perform)

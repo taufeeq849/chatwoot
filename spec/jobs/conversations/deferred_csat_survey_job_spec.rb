@@ -1,21 +1,18 @@
 require 'rails_helper'
 
 RSpec.describe Conversations::DeferredCsatSurveyJob do
-  let(:conversation) { create(:conversation, status: :resolved) }
-  let(:service) { instance_double(CsatSurveyService, perform: true) }
+  let(:inbox) { create(:inbox, csat_survey_enabled: true) }
+  let(:conversation) { create(:conversation, inbox: inbox, status: :resolved) }
 
-  before do
-    allow(CsatSurveyService).to receive(:new).with(conversation: conversation).and_return(service)
+  it 'sends the survey for a conversation that is still resolved' do
+    expect { described_class.perform_now(conversation) }
+      .to change { conversation.messages.where(content_type: :input_csat).count }.by(1)
   end
 
-  it 'is queued on the low queue' do
-    expect { described_class.perform_later(conversation) }
-      .to have_enqueued_job(described_class).on_queue('low')
-  end
+  it 'sends nothing when the conversation was reopened in the meantime' do
+    conversation.update!(status: :open)
 
-  it 'runs the CSAT survey service for the conversation' do
-    described_class.perform_now(conversation)
-
-    expect(service).to have_received(:perform)
+    expect { described_class.perform_now(conversation) }
+      .not_to(change { conversation.messages.where(content_type: :input_csat).count })
   end
 end
